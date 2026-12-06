@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import type { getIntl as GetIntl } from '@server/i18n';
-import type { buildApprovalEmail as BuildApprovalEmail } from '@server/lib/email/approvalEmail';
+import type {
+  buildRequestStatusEmail as BuildRequestStatusEmail,
+  usesRequestStatusEmail as UsesRequestStatusEmail,
+} from '@server/lib/email/requestStatusEmail';
 import type { Notification as NotificationEnum } from '@server/lib/notifications';
 import type { NotificationPayload } from '@server/lib/notifications/agents/agent';
 
@@ -13,17 +16,20 @@ const POSTER = 'https://image.tmdb.org/t/p/w600_and_h900_bestv2/poster.jpg';
 const APP_URL = 'https://requests.example.test';
 
 let configDirectory: string;
-let build: typeof BuildApprovalEmail;
+let build: typeof BuildRequestStatusEmail;
+let usesStatus: typeof UsesRequestStatusEmail;
 let getIntl: typeof GetIntl;
 let Notification: typeof NotificationEnum;
 
 before(async () => {
-  configDirectory = await mkdtemp(join(tmpdir(), 'seerr-approval-email-'));
+  configDirectory = await mkdtemp(join(tmpdir(), 'seerr-status-email-'));
   process.env.CONFIG_DIRECTORY = configDirectory;
   const i18n = await import('@server/i18n');
   i18n.initI18n();
   getIntl = i18n.getIntl;
-  build = (await import('@server/lib/email/approvalEmail')).buildApprovalEmail;
+  const status = await import('@server/lib/email/requestStatusEmail');
+  build = status.buildRequestStatusEmail;
+  usesStatus = status.usesRequestStatusEmail;
   Notification = (await import('@server/lib/notifications')).Notification;
 });
 
@@ -64,17 +70,24 @@ const payloadFor = (
   } as unknown as NotificationPayload;
 };
 
+type Kind = 'approved' | 'auto' | 'available' | 'declined';
+
+const notificationFor = (kind: Kind) =>
+  ({
+    approved: Notification.MEDIA_APPROVED,
+    auto: Notification.MEDIA_AUTO_APPROVED,
+    available: Notification.MEDIA_AVAILABLE,
+    declined: Notification.MEDIA_DECLINED,
+  })[kind];
+
 const view = (
-  type: 'approved' | 'auto',
+  type: Kind,
   payload: NotificationPayload,
   options: { applicationUrl?: string; embedPoster?: boolean } = {}
 ) =>
   build({
     intl: getIntl('en'),
-    type:
-      type === 'auto'
-        ? Notification.MEDIA_AUTO_APPROVED
-        : Notification.MEDIA_APPROVED,
+    type: notificationFor(type),
     payload,
     applicationUrl:
       'applicationUrl' in options ? options.applicationUrl : APP_URL,
@@ -82,7 +95,7 @@ const view = (
     embedPoster: options.embedPoster ?? true,
   });
 
-describe('approval email view', () => {
+describe('request status email view', () => {
   it('describes an automatically approved single season', () => {
     const v = view('auto', payloadFor());
 
@@ -101,6 +114,56 @@ describe('approval email view', () => {
 
     assert.equal(v.subject, 'Approved · Am I the Asshole? (2025)');
     assert.equal(v.preheader, 'Season 1 was approved.');
+  });
+
+  it('describes available requests', () => {
+    const series = view('available', payloadFor({ seasons: [1, 2] }));
+    const movie = view('available', payloadFor({ mediaType: 'movie' }));
+
+    assert.equal(series.subject, 'Available · Am I the Asshole? (2025)');
+    assert.equal(series.heading, 'Now available');
+    assert.equal(series.preheader, 'Seasons 1 and 2 are now available.');
+    assert.equal(series.actionLabel, 'View series');
+    assert.equal(movie.preheader, 'This movie is now available.');
+    assert.equal(movie.actionLabel, 'View movie');
+    assert.equal(
+      view('available', payloadFor({ seasons: [4] })).preheader,
+      'Season 4 is now available.'
+    );
+  });
+
+  it('describes declined requests', () => {
+    const series = view('declined', payloadFor({ seasons: [2] }));
+    const movie = view('declined', payloadFor({ mediaType: 'movie' }));
+
+    assert.equal(series.subject, 'Declined · Am I the Asshole? (2025)');
+    assert.equal(series.heading, 'Request declined');
+    assert.equal(series.preheader, 'Season 2 was declined.');
+    assert.equal(series.actionUrl, `${APP_URL}/tv/42`);
+    assert.equal(movie.preheader, 'This movie was declined.');
+    assert.equal(
+      view('declined', payloadFor({ seasons: [1, 2, 3] })).preheader,
+      'Seasons 1–3 were declined.'
+    );
+  });
+
+  it('uses the status layout only for approved, available and declined', () => {
+    const used = [
+      Notification.MEDIA_APPROVED,
+      Notification.MEDIA_AUTO_APPROVED,
+      Notification.MEDIA_AVAILABLE,
+      Notification.MEDIA_DECLINED,
+    ];
+    const notUsed = [
+      Notification.MEDIA_PENDING,
+      Notification.MEDIA_AUTO_REQUESTED,
+      Notification.MEDIA_FAILED,
+      Notification.ISSUE_CREATED,
+      Notification.TEST_NOTIFICATION,
+    ];
+
+    for (const type of used) assert.equal(usesStatus(type), true);
+    for (const type of notUsed) assert.equal(usesStatus(type), false);
   });
 
   it('lists several seasons and collapses runs of three or more', () => {
@@ -198,7 +261,7 @@ describe('approval email view', () => {
   });
 });
 
-describe('approval email templates', () => {
+describe('request status email templates', () => {
   type Rendered = { subject: string; html: string; text: string };
 
   const render = async (locals: Record<string, unknown>): Promise<Rendered> => {
@@ -212,14 +275,14 @@ describe('approval email templates', () => {
     });
 
     return (await email.renderAll(
-      joinPath(__dirname, '../../templates/email/media-request-approved'),
+      joinPath(__dirname, '../../templates/email/media-request-status'),
       locals
     )) as Rendered;
   };
 
   const localsFor = (
     payload: NotificationPayload,
-    type: 'approved' | 'auto' = 'auto',
+    type: Kind = 'auto',
     options: { applicationUrl?: string } = {}
   ) => ({
     ...view(type, payload, options),
@@ -271,6 +334,22 @@ describe('approval email templates', () => {
     assert.match(html, /&lt;b&gt;Tom &amp; Jerry&lt;\/b&gt;/);
     assert.match(html, /a\.\ufeffb@\ufeffexample\.\ufefftest/);
     assert.match(text, /<b>Tom & Jerry<\/b>/);
+  });
+
+  it('renders available and declined emails with their own heading', async () => {
+    const available = await render(
+      localsFor(payloadFor({ mediaType: 'movie' }), 'available')
+    );
+    const declined = await render(localsFor(payloadFor(), 'declined'));
+
+    assert.equal(available.subject, 'Available · Am I the Asshole? (2025)');
+    assert.match(available.html, /Now available/);
+    assert.match(available.html, /This movie is now available\./);
+    assert.match(available.text, /^Noahflix\n\nNow available\n\n/);
+    assert.equal(declined.subject, 'Declined · Am I the Asshole? (2025)');
+    assert.match(declined.html, /Request declined/);
+    assert.match(declined.html, /Season 1 was declined\./);
+    assert.doesNotMatch(declined.html, /Request approved/);
   });
 
   it('renders without a poster, a button or a hidden image', async () => {

@@ -84,6 +84,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         subject: `${movie.title}${
           movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
         }`,
+        mediaTitle: movie.title,
+        mediaYear: movie.release_date?.slice(0, 4) || undefined,
         message: truncate(movie.overview, {
           length: 500,
           separator: /\s/,
@@ -152,6 +154,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         subject: `${tv.name}${
           tv.first_air_date ? ` (${tv.first_air_date.slice(0, 4)})` : ''
         }`,
+        mediaTitle: tv.name,
+        mediaYear: tv.first_air_date?.slice(0, 4) || undefined,
         message: truncate(tv.overview, {
           length: 500,
           separator: /\s/,

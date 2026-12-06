@@ -5,7 +5,10 @@ import { User } from '@server/entity/User';
 import { defineMessages, getIntl } from '@server/i18n';
 import globalMessages from '@server/i18n/globalMessages';
 import PreparedEmail from '@server/lib/email';
-import { buildApprovalEmail } from '@server/lib/email/approvalEmail';
+import {
+  buildRequestStatusEmail,
+  usesRequestStatusEmail,
+} from '@server/lib/email/requestStatusEmail';
 import type { NotificationAgentEmail } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -31,13 +34,6 @@ const messages = defineMessages('notifications.agents.email', {
     'A new request for the following {mediaType} was automatically submitted:',
   autoRequested4k:
     'A new request for the following {mediaType} in 4K was automatically submitted:',
-  availableRequest:
-    'Your request for the following {mediaType} is now available:',
-  availableRequest4k:
-    'Your request for the following {mediaType} in 4K is now available:',
-  declinedRequest: 'Your request for the following {mediaType} was declined:',
-  declinedRequest4k:
-    'Your request for the following {mediaType} in 4K was declined:',
   failedRequest:
     'A request for the following {mediaType} failed to be added to {service}:',
   failedRequest4k:
@@ -123,21 +119,17 @@ class EmailAgent
       : undefined;
     const is4k = payload.request?.is4k;
 
-    if (
-      payload.request &&
-      (type === Notification.MEDIA_APPROVED ||
-        type === Notification.MEDIA_AUTO_APPROVED)
-    ) {
+    if (payload.request && usesRequestStatusEmail(type)) {
       return {
         template: path.join(
           __dirname,
-          '../../../templates/email/media-request-approved'
+          '../../../templates/email/media-request-status'
         ),
         message: {
           to: recipientEmail,
         },
         locals: {
-          ...buildApprovalEmail({
+          ...buildRequestStatusEmail({
             intl,
             type,
             payload,
@@ -165,18 +157,6 @@ class EmailAgent
         case Notification.MEDIA_AUTO_REQUESTED:
           body = intl.formatMessage(
             is4k ? messages.autoRequested4k : messages.autoRequested,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_AVAILABLE:
-          body = intl.formatMessage(
-            is4k ? messages.availableRequest4k : messages.availableRequest,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_DECLINED:
-          body = intl.formatMessage(
-            is4k ? messages.declinedRequest4k : messages.declinedRequest,
             { mediaType }
           );
           break;

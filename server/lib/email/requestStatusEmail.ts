@@ -4,28 +4,93 @@ import { defineMessages } from '@server/i18n';
 import { Notification } from '@server/lib/notifications';
 import type { NotificationPayload } from '@server/lib/notifications/agents/agent';
 
-const messages = defineMessages('notifications.agents.email.approval', {
-  subjectPrefix: 'Approved',
-  heading: 'Request approved',
+const messages = defineMessages('notifications.agents.email.status', {
+  subjectApproved: 'Approved',
+  subjectAvailable: 'Available',
+  subjectDeclined: 'Declined',
+  headingApproved: 'Request approved',
+  headingAvailable: 'Now available',
+  headingDeclined: 'Request declined',
   requestedBy: 'Requested by {name}',
   seasonsDetail:
     '{count, plural, one {Season {seasons}} other {Seasons {seasons}}}',
   movieApproved: 'This movie was approved.',
   movieAutoApproved: 'This movie was automatically approved.',
+  movieAvailable: 'This movie is now available.',
+  movieDeclined: 'This movie was declined.',
   seriesApproved: 'This series was approved.',
   seriesAutoApproved: 'This series was automatically approved.',
+  seriesAvailable: 'This series is now available.',
+  seriesDeclined: 'This series was declined.',
   seasonsApproved:
     '{count, plural, one {Season {seasons} was approved.} other {Seasons {seasons} were approved.}}',
   seasonsAutoApproved:
     '{count, plural, one {Season {seasons} was automatically approved.} other {Seasons {seasons} were automatically approved.}}',
+  seasonsAvailable:
+    '{count, plural, one {Season {seasons} is now available.} other {Seasons {seasons} are now available.}}',
+  seasonsDeclined:
+    '{count, plural, one {Season {seasons} was declined.} other {Seasons {seasons} were declined.}}',
   viewMovie: 'View movie',
   viewSeries: 'View series',
   viewRequest: 'View request',
 });
 
 type Intl = ReturnType<typeof getIntl>;
+type Message = (typeof messages)[keyof typeof messages];
 
-export interface ApprovalEmailView {
+type StatusKind = 'approved' | 'autoApproved' | 'available' | 'declined';
+
+const kinds: Partial<Record<Notification, StatusKind>> = {
+  [Notification.MEDIA_APPROVED]: 'approved',
+  [Notification.MEDIA_AUTO_APPROVED]: 'autoApproved',
+  [Notification.MEDIA_AVAILABLE]: 'available',
+  [Notification.MEDIA_DECLINED]: 'declined',
+};
+
+const copy: Record<
+  StatusKind,
+  {
+    subject: Message;
+    heading: Message;
+    movie: Message;
+    series: Message;
+    seasons: Message;
+  }
+> = {
+  approved: {
+    subject: messages.subjectApproved,
+    heading: messages.headingApproved,
+    movie: messages.movieApproved,
+    series: messages.seriesApproved,
+    seasons: messages.seasonsApproved,
+  },
+  autoApproved: {
+    subject: messages.subjectApproved,
+    heading: messages.headingApproved,
+    movie: messages.movieAutoApproved,
+    series: messages.seriesAutoApproved,
+    seasons: messages.seasonsAutoApproved,
+  },
+  available: {
+    subject: messages.subjectAvailable,
+    heading: messages.headingAvailable,
+    movie: messages.movieAvailable,
+    series: messages.seriesAvailable,
+    seasons: messages.seasonsAvailable,
+  },
+  declined: {
+    subject: messages.subjectDeclined,
+    heading: messages.headingDeclined,
+    movie: messages.movieDeclined,
+    series: messages.seriesDeclined,
+    seasons: messages.seasonsDeclined,
+  },
+};
+
+export const usesRequestStatusEmail = (type: Notification): boolean =>
+  type in kinds;
+
+export interface RequestStatusEmailView {
   subject: string;
   preheader: string;
   heading: string;
@@ -73,7 +138,7 @@ const usablePosterUrl = (image?: string): string | undefined =>
     ? image
     : undefined;
 
-export const buildApprovalEmail = ({
+export const buildRequestStatusEmail = ({
   intl,
   type,
   payload,
@@ -87,8 +152,12 @@ export const buildApprovalEmail = ({
   applicationUrl?: string;
   applicationTitle: string;
   embedPoster: boolean;
-}): ApprovalEmailView => {
-  const auto = type === Notification.MEDIA_AUTO_APPROVED;
+}): RequestStatusEmailView => {
+  const kind = kinds[type];
+  if (!kind) {
+    throw new Error(`No request status email for notification type ${type}`);
+  }
+  const text = copy[kind];
   const isMovie = payload.media?.mediaType === MediaType.MOVIE;
   const isSeries = payload.media?.mediaType === MediaType.TV;
 
@@ -106,18 +175,11 @@ export const buildApprovalEmail = ({
 
   let preheader: string;
   if (isMovie) {
-    preheader = intl.formatMessage(
-      auto ? messages.movieAutoApproved : messages.movieApproved
-    );
+    preheader = intl.formatMessage(text.movie);
   } else if (seasons) {
-    preheader = intl.formatMessage(
-      auto ? messages.seasonsAutoApproved : messages.seasonsApproved,
-      seasons
-    );
+    preheader = intl.formatMessage(text.seasons, seasons);
   } else {
-    preheader = intl.formatMessage(
-      auto ? messages.seriesAutoApproved : messages.seriesApproved
-    );
+    preheader = intl.formatMessage(text.series);
   }
 
   const detailLine =
@@ -146,8 +208,8 @@ export const buildApprovalEmail = ({
       )
     : undefined;
 
-  const heading = intl.formatMessage(messages.heading);
-  const subject = `${intl.formatMessage(messages.subjectPrefix)} · ${title}${
+  const heading = intl.formatMessage(text.heading);
+  const subject = `${intl.formatMessage(text.subject)} · ${title}${
     year ? ` (${year})` : ''
   }`;
 
