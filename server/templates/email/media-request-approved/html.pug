@@ -1,0 +1,80 @@
+doctype html
+html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
+  head
+    meta(charset='utf-8')
+    meta(name='x-apple-disable-message-reformatting')
+    meta(http-equiv='x-ua-compatible' content='ie=edge')
+    meta(name='viewport' content='width=device-width, initial-scale=1')
+    meta(name='color-scheme' content='dark')
+    meta(name='supported-color-schemes' content='dark')
+    meta(name='format-detection' content='telephone=no, date=no, address=no, email=no')
+    title #{subject}
+    style.
+      html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: #100e16 !important;
+      }
+      img {
+      border: 0;
+      outline: none;
+      text-decoration: none;
+      }
+      a {
+      text-decoration: none;
+      }
+      @media only screen and (max-width:480px) {
+      .gutter {
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+      }
+      }
+  body(style='margin: 0; padding: 0; background-color: #100e16;' bgcolor='#100e16')
+    //- Inbox preview text, hidden in the opened message
+    div(style='display: none; max-height: 0; max-width: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; mso-hide: all;')
+      | #{preheader}
+      != '&zwnj;&nbsp;'.repeat(90)
+    table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#100e16' style='width: 100%; background-color: #100e16;')
+      tr
+        td(align='center' style='padding: 0;')
+          table(role='presentation' width='408' cellpadding='0' cellspacing='0' border='0' style='width: 100%; max-width: 408px; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Oxygen, Ubuntu, Cantarell, \'Helvetica Neue\', Arial, sans-serif; color: #f7f4fb;')
+            tr
+              td.gutter(align='left' style='padding: 23px 21px 24px; text-align: left;')
+                //- Brand: poodle and wordmark, compact and left-aligned
+                if logoUrl
+                  if applicationUrl
+                    a(href=applicationUrl style='display: block; width: 170px;')
+                      img(src=logoUrl alt=applicationTitle width='170' style='display: block; width: 170px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
+                  else
+                    img(src=logoUrl alt=applicationTitle width='170' style='display: block; width: 170px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
+                else
+                  div(style='font-size: 22px; line-height: 28px; font-weight: 700; color: #f7f4fb;')
+                    | #{applicationTitle}
+                table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
+                  tr
+                    td(style='padding: 21px 0 14px;')
+                      h2(style='margin: 0; font-size: 25px; line-height: 30px; font-weight: 700; letter-spacing: -0.025em; color: #f7f4fb;')
+                        | #{heading}
+                //- Title card
+                table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#211e2a' style='width: 100%; background-color: #211e2a; border: 1px solid #393243; border-radius: 12px; border-collapse: separate;')
+                  tr
+                    td(style='padding: 14px;')
+                      table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
+                        tr
+                          td(valign='middle' style='vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
+                            div(style='margin: 0 0 7px; font-size: 17px; line-height: 21px; font-weight: 700; color: #f7f4fb;')
+                              | #{title}
+                            if detailLine
+                              div(style='margin: 0 0 7px; font-size: 13px; line-height: 18px; color: #c8bfd2;')
+                                | #{detailLine}
+                            div(style='margin: 0; font-size: 13px; line-height: 18px; color: #c8bfd2;')
+                              | #{requestedByLine}
+                          if posterUrl
+                            td(valign='middle' width='84' style='width: 84px; padding-left: 12px; vertical-align: middle;')
+                              img(src=posterUrl alt='' width='72' height='108' style='display: block; width: 72px; height: 108px; border: 0; border-radius: 6px; background-color: #2d2936; object-fit: cover;')
+                if actionUrl
+                  table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='margin-top: 14px;')
+                    tr
+                      td(align='center' bgcolor='#e774b5' style='border-radius: 9px; background-color: #e774b5;')
+                        a(href=actionUrl style='display: block; padding: 14px 16px; border-radius: 9px; color: #221025; font-size: 14px; line-height: 17px; font-weight: 700; text-align: center; text-decoration: none;')
+                          | #{actionLabel}

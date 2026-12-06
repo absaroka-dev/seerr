@@ -9,6 +9,8 @@ import type { Notification } from '..';
 export interface NotificationPayload {
   event?: string;
   subject: string;
+  mediaTitle?: string;
+  mediaYear?: string;
   notifySystem: boolean;
   notifyAdmin: boolean;
   notifyUser?: User;

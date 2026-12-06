@@ -5,6 +5,7 @@ import { User } from '@server/entity/User';
 import { defineMessages, getIntl } from '@server/i18n';
 import globalMessages from '@server/i18n/globalMessages';
 import PreparedEmail from '@server/lib/email';
+import { buildApprovalEmail } from '@server/lib/email/approvalEmail';
 import type { NotificationAgentEmail } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -30,14 +31,6 @@ const messages = defineMessages('notifications.agents.email', {
     'A new request for the following {mediaType} was automatically submitted:',
   autoRequested4k:
     'A new request for the following {mediaType} in 4K was automatically submitted:',
-  approvedRequest:
-    'Your request for the following {mediaType} has been approved:',
-  approvedRequest4k:
-    'Your request for the following {mediaType} in 4K has been approved:',
-  autoApproved:
-    'A new request for the following {mediaType} has been automatically approved:',
-  autoApproved4k:
-    'A new request for the following {mediaType} in 4K has been automatically approved:',
   availableRequest:
     'Your request for the following {mediaType} is now available:',
   availableRequest4k:
@@ -130,6 +123,35 @@ class EmailAgent
       : undefined;
     const is4k = payload.request?.is4k;
 
+    if (
+      payload.request &&
+      (type === Notification.MEDIA_APPROVED ||
+        type === Notification.MEDIA_AUTO_APPROVED)
+    ) {
+      return {
+        template: path.join(
+          __dirname,
+          '../../../templates/email/media-request-approved'
+        ),
+        message: {
+          to: recipientEmail,
+        },
+        locals: {
+          ...buildApprovalEmail({
+            intl,
+            type,
+            payload,
+            applicationUrl,
+            applicationTitle,
+            embedPoster,
+          }),
+          applicationUrl,
+          applicationTitle,
+          logoUrl,
+        },
+      };
+    }
+
     if (payload.request) {
       let body = '';
 
@@ -143,18 +165,6 @@ class EmailAgent
         case Notification.MEDIA_AUTO_REQUESTED:
           body = intl.formatMessage(
             is4k ? messages.autoRequested4k : messages.autoRequested,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_APPROVED:
-          body = intl.formatMessage(
-            is4k ? messages.approvedRequest4k : messages.approvedRequest,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_AUTO_APPROVED:
-          body = intl.formatMessage(
-            is4k ? messages.autoApproved4k : messages.autoApproved,
             { mediaType }
           );
           break;
