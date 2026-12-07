@@ -41,7 +41,7 @@ html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
             tr
               td.gutter(align='left' valign='top' style='padding: 20px 21px 28px; text-align: left;')
                 //- A minimum height lets the dark background cover a phone screen instead of ending in a white strip
-                div(style='min-height: 720px;')
+                div(style='min-height: 900px;')
                   //- Brand: poodle and wordmark, left-aligned
                   if logoUrl
                     if applicationUrl
@@ -63,8 +63,8 @@ html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
                       td(style='padding: 14px;')
                         table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
                           tr
-                            td(valign='middle' style='vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
-                              div(style='margin: 0 0 7px; font-size: 17px; line-height: 21px; font-weight: 700; color: #f7f4fb;')
+                            td(valign='top' style='vertical-align: top; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
+                              div(style='margin: 0 0 8px; font-size: 19px; line-height: 24px; font-weight: 700; color: #f7f4fb;')
                                 | #{title}
                               if detailLine
                                 div(style='margin: 0 0 7px; font-size: 13px; line-height: 18px; color: #c8bfd2;')
@@ -72,7 +72,7 @@ html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
                               div(style='margin: 0; font-size: 13px; line-height: 18px; color: #c8bfd2;')
                                 | #{requestedByLine}
                             if posterUrl
-                              td(valign='middle' width='108' style='width: 108px; padding-left: 12px; vertical-align: middle;')
+                              td(valign='top' width='108' style='width: 108px; padding-left: 12px; vertical-align: top;')
                                 img(src=posterUrl alt='' width='96' height='144' style='display: block; width: 96px; height: 144px; border: 0; border-radius: 6px; background-color: #2d2936; object-fit: cover;')
                           if synopsis
                             tr
@@ -83,7 +83,7 @@ html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
                     table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='margin-top: 14px;')
                       tr
                         td(align='center' bgcolor='#e774b5' style='border-radius: 9px; background-color: #e774b5;')
-                          a(href=actionUrl style='display: block; padding: 14px 16px; border-radius: 9px; color: #221025; font-size: 14px; line-height: 17px; font-weight: 700; text-align: center; text-decoration: none;')
+                          a(href=actionUrl style='display: block; padding: 16px; border-radius: 9px; color: #221025; font-size: 15px; line-height: 18px; font-weight: 700; text-align: center; text-decoration: none;')
                             | #{actionLabel}
                   //- Footer
                   table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')

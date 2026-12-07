@@ -450,7 +450,7 @@ describe('request status email templates', () => {
     );
     assert.match(html, /Notification settings/);
     assert.match(html, /width="210"/);
-    assert.match(html, /min-height:\s*720px/);
+    assert.match(html, /min-height:\s*900px/);
     assert.match(html, /width="96" height="144"/);
   });
 
