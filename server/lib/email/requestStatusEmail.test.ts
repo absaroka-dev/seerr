@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
+import { MediaServerType } from '@server/constants/server';
 import type { getIntl as GetIntl } from '@server/i18n';
 import type {
   buildRequestStatusEmail as BuildRequestStatusEmail,
@@ -46,6 +47,8 @@ const payloadFor = (
     year?: string;
     image?: string;
     requestedBy?: string;
+    message?: string;
+    mediaUrl?: string;
   } = {}
 ): NotificationPayload => {
   const mediaType = overrides.mediaType ?? 'tv';
@@ -59,7 +62,8 @@ const payloadFor = (
     image: 'image' in overrides ? overrides.image : POSTER,
     notifySystem: true,
     notifyAdmin: false,
-    media: { mediaType, tmdbId: 42 },
+    message: overrides.message,
+    media: { mediaType, tmdbId: 42, mediaUrl: overrides.mediaUrl },
     request: {
       is4k: overrides.is4k ?? false,
       seasons: (overrides.seasons ?? (mediaType === 'tv' ? [1] : [])).map(
@@ -83,7 +87,11 @@ const notificationFor = (kind: Kind) =>
 const view = (
   type: Kind,
   payload: NotificationPayload,
-  options: { applicationUrl?: string; embedPoster?: boolean } = {}
+  options: {
+    applicationUrl?: string;
+    embedPoster?: boolean;
+    mediaServerType?: MediaServerType;
+  } = {}
 ) =>
   build({
     intl: getIntl('en'),
@@ -93,6 +101,7 @@ const view = (
       'applicationUrl' in options ? options.applicationUrl : APP_URL,
     applicationTitle: 'Noahflix',
     embedPoster: options.embedPoster ?? true,
+    mediaServerType: options.mediaServerType,
   });
 
 describe('request status email view', () => {
@@ -250,14 +259,99 @@ describe('request status email view', () => {
 
   it('builds the plain-text version in the same order as the layout', () => {
     assert.equal(
-      view('auto', payloadFor()).textBody,
+      view('auto', payloadFor({ message: 'A short plot.' })).textBody,
       [
         'Noahflix',
         'Request approved',
         'Am I the Asshole?\n2025 · Season 1\nRequested by da1995',
+        'A short plot.',
         `View series: ${APP_URL}/tv/42`,
+        [
+          'You are receiving this because you manage requests on Noahflix.',
+          `Notification settings: ${APP_URL}/profile/settings/notifications/email`,
+        ].join('\n'),
       ].join('\n\n')
     );
+  });
+
+  it('shortens the synopsis at a word boundary and drops it when empty', () => {
+    const long = `${'plot '.repeat(80)}end`;
+    const v = view('approved', payloadFor({ message: long }));
+
+    assert.ok(v.synopsis && v.synopsis.length <= 241);
+    assert.match(v.synopsis!, /plot…$/);
+    assert.equal(
+      view('approved', payloadFor({ message: '  Two\n lines  here ' }))
+        .synopsis,
+      'Two lines here'
+    );
+    assert.equal(
+      view('approved', payloadFor({ message: '   ' })).synopsis,
+      undefined
+    );
+    assert.equal(view('approved', payloadFor()).synopsis, undefined);
+  });
+
+  it('explains why the email was sent', () => {
+    assert.equal(
+      view('available', payloadFor({ mediaType: 'movie' })).footerContext,
+      'You are receiving this because you requested this movie.'
+    );
+    assert.equal(
+      view('declined', payloadFor()).footerContext,
+      'You are receiving this because you requested this series.'
+    );
+    assert.equal(
+      view('auto', payloadFor()).footerContext,
+      'You are receiving this because you manage requests on Noahflix.'
+    );
+    assert.equal(
+      view('approved', payloadFor()).settingsUrl,
+      `${APP_URL}/profile/settings/notifications/email`
+    );
+    assert.equal(
+      view('approved', payloadFor(), { applicationUrl: undefined }).settingsUrl,
+      undefined
+    );
+  });
+
+  it('links available emails straight to the media server when it can', () => {
+    const plexUrl =
+      'https://plex.example.test#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F7';
+    const withUrl = payloadFor({ mediaType: 'movie', mediaUrl: plexUrl });
+
+    const plex = view('available', withUrl, {
+      mediaServerType: MediaServerType.PLEX,
+    });
+    assert.equal(plex.actionUrl, plexUrl);
+    assert.equal(plex.actionLabel, 'Watch on Plex');
+
+    const other = view('available', withUrl, {
+      mediaServerType: MediaServerType.JELLYFIN,
+    });
+    assert.equal(other.actionUrl, plexUrl);
+    assert.equal(other.actionLabel, 'Watch now');
+
+    // no media server link yet: fall back to the request page
+    const fallback = view('available', payloadFor({ mediaType: 'movie' }), {
+      mediaServerType: MediaServerType.PLEX,
+    });
+    assert.equal(fallback.actionUrl, `${APP_URL}/movie/42`);
+    assert.equal(fallback.actionLabel, 'View movie');
+
+    // other kinds keep pointing at the request page
+    for (const kind of ['approved', 'auto', 'declined'] as const) {
+      const v = view(kind, withUrl, { mediaServerType: MediaServerType.PLEX });
+      assert.equal(v.actionUrl, `${APP_URL}/movie/42`);
+      assert.equal(v.actionLabel, 'View movie');
+    }
+
+    // available works even with no application URL when the media link exists
+    const noApp = view('available', withUrl, {
+      applicationUrl: undefined,
+      mediaServerType: MediaServerType.PLEX,
+    });
+    assert.equal(noApp.actionUrl, plexUrl);
   });
 });
 
@@ -319,6 +413,10 @@ describe('request status email templates', () => {
         'Request approved',
         'Am I the Asshole?\n2025 · Season 1\nRequested by da1995',
         `View series: ${APP_URL}/tv/42`,
+        [
+          'You are receiving this because you manage requests on Noahflix.',
+          `Notification settings: ${APP_URL}/profile/settings/notifications/email`,
+        ].join('\n'),
       ].join('\n\n')
     );
   });
@@ -334,6 +432,26 @@ describe('request status email templates', () => {
     assert.match(html, /&lt;b&gt;Tom &amp; Jerry&lt;\/b&gt;/);
     assert.match(html, /a\.\ufeffb@\ufeffexample\.\ufefftest/);
     assert.match(text, /<b>Tom & Jerry<\/b>/);
+  });
+
+  it('renders the synopsis, footer, larger logo and minimum height', async () => {
+    const { html } = await render(
+      localsFor(payloadFor({ message: 'A quiet town hides a loud secret.' }))
+    );
+
+    assert.match(html, /A quiet town hides a loud secret\./);
+    assert.match(
+      html,
+      /You are receiving this because you manage requests on Noahflix\./
+    );
+    assert.match(
+      html,
+      /href="https:\/\/requests\.example\.test\/profile\/settings\/notifications\/email"/
+    );
+    assert.match(html, /Notification settings/);
+    assert.match(html, /width="210"/);
+    assert.match(html, /min-height:\s*720px/);
+    assert.match(html, /width="96" height="144"/);
   });
 
   it('renders available and declined emails with their own heading', async () => {

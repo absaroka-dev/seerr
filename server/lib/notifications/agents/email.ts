@@ -136,6 +136,7 @@ class EmailAgent
             applicationUrl,
             applicationTitle,
             embedPoster,
+            mediaServerType: settings.main.mediaServerType,
           }),
           applicationUrl,
           applicationTitle,

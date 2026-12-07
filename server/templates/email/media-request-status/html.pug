@@ -36,45 +36,62 @@ html(lang='en' style='margin: 0; padding: 0; background-color: #100e16;')
       != '&zwnj;&nbsp;'.repeat(90)
     table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#100e16' style='width: 100%; background-color: #100e16;')
       tr
-        td(align='center' style='padding: 0;')
+        td(align='center' valign='top' style='padding: 0;')
           table(role='presentation' width='408' cellpadding='0' cellspacing='0' border='0' style='width: 100%; max-width: 408px; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Oxygen, Ubuntu, Cantarell, \'Helvetica Neue\', Arial, sans-serif; color: #f7f4fb;')
             tr
-              td.gutter(align='left' style='padding: 23px 21px 24px; text-align: left;')
-                //- Brand: poodle and wordmark, compact and left-aligned
-                if logoUrl
-                  if applicationUrl
-                    a(href=applicationUrl style='display: block; width: 170px;')
-                      img(src=logoUrl alt=applicationTitle width='170' style='display: block; width: 170px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
+              td.gutter(align='left' valign='top' style='padding: 20px 21px 28px; text-align: left;')
+                //- A minimum height lets the dark background cover a phone screen instead of ending in a white strip
+                div(style='min-height: 720px;')
+                  //- Brand: poodle and wordmark, left-aligned
+                  if logoUrl
+                    if applicationUrl
+                      a(href=applicationUrl style='display: block; width: 210px;')
+                        img(src=logoUrl alt=applicationTitle width='210' style='display: block; width: 210px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
+                    else
+                      img(src=logoUrl alt=applicationTitle width='210' style='display: block; width: 210px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
                   else
-                    img(src=logoUrl alt=applicationTitle width='170' style='display: block; width: 170px; max-width: 100%; height: auto; border: 0; color: #f7f4fb; font-size: 20px; font-weight: 700;')
-                else
-                  div(style='font-size: 22px; line-height: 28px; font-weight: 700; color: #f7f4fb;')
-                    | #{applicationTitle}
-                table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
-                  tr
-                    td(style='padding: 21px 0 14px;')
-                      h2(style='margin: 0; font-size: 25px; line-height: 30px; font-weight: 700; letter-spacing: -0.025em; color: #f7f4fb;')
-                        | #{heading}
-                //- Title card
-                table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#211e2a' style='width: 100%; background-color: #211e2a; border: 1px solid #393243; border-radius: 12px; border-collapse: separate;')
-                  tr
-                    td(style='padding: 14px;')
-                      table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
-                        tr
-                          td(valign='middle' style='vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
-                            div(style='margin: 0 0 7px; font-size: 17px; line-height: 21px; font-weight: 700; color: #f7f4fb;')
-                              | #{title}
-                            if detailLine
-                              div(style='margin: 0 0 7px; font-size: 13px; line-height: 18px; color: #c8bfd2;')
-                                | #{detailLine}
-                            div(style='margin: 0; font-size: 13px; line-height: 18px; color: #c8bfd2;')
-                              | #{requestedByLine}
-                          if posterUrl
-                            td(valign='middle' width='84' style='width: 84px; padding-left: 12px; vertical-align: middle;')
-                              img(src=posterUrl alt='' width='72' height='108' style='display: block; width: 72px; height: 108px; border: 0; border-radius: 6px; background-color: #2d2936; object-fit: cover;')
-                if actionUrl
-                  table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='margin-top: 14px;')
+                    div(style='font-size: 22px; line-height: 28px; font-weight: 700; color: #f7f4fb;')
+                      | #{applicationTitle}
+                  table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
                     tr
-                      td(align='center' bgcolor='#e774b5' style='border-radius: 9px; background-color: #e774b5;')
-                        a(href=actionUrl style='display: block; padding: 14px 16px; border-radius: 9px; color: #221025; font-size: 14px; line-height: 17px; font-weight: 700; text-align: center; text-decoration: none;')
-                          | #{actionLabel}
+                      td(style='padding: 16px 0 12px;')
+                        h2(style='margin: 0; font-size: 25px; line-height: 30px; font-weight: 700; letter-spacing: -0.025em; color: #f7f4fb;')
+                          | #{heading}
+                  //- Title card
+                  table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' bgcolor='#211e2a' style='width: 100%; background-color: #211e2a; border: 1px solid #393243; border-radius: 12px; border-collapse: separate;')
+                    tr
+                      td(style='padding: 14px;')
+                        table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
+                          tr
+                            td(valign='middle' style='vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
+                              div(style='margin: 0 0 7px; font-size: 17px; line-height: 21px; font-weight: 700; color: #f7f4fb;')
+                                | #{title}
+                              if detailLine
+                                div(style='margin: 0 0 7px; font-size: 13px; line-height: 18px; color: #c8bfd2;')
+                                  | #{detailLine}
+                              div(style='margin: 0; font-size: 13px; line-height: 18px; color: #c8bfd2;')
+                                | #{requestedByLine}
+                            if posterUrl
+                              td(valign='middle' width='108' style='width: 108px; padding-left: 12px; vertical-align: middle;')
+                                img(src=posterUrl alt='' width='96' height='144' style='display: block; width: 96px; height: 144px; border: 0; border-radius: 6px; background-color: #2d2936; object-fit: cover;')
+                          if synopsis
+                            tr
+                              td(colspan=posterUrl ? '2' : '1' style='padding-top: 12px; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;')
+                                div(style='border-top: 1px solid #393243; padding-top: 12px; font-size: 13px; line-height: 19px; color: #c8bfd2;')
+                                  | #{synopsis}
+                  if actionUrl
+                    table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='margin-top: 14px;')
+                      tr
+                        td(align='center' bgcolor='#e774b5' style='border-radius: 9px; background-color: #e774b5;')
+                          a(href=actionUrl style='display: block; padding: 14px 16px; border-radius: 9px; color: #221025; font-size: 14px; line-height: 17px; font-weight: 700; text-align: center; text-decoration: none;')
+                            | #{actionLabel}
+                  //- Footer
+                  table(role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0')
+                    tr
+                      td(style='padding-top: 20px; font-size: 12px; line-height: 18px; color: #9a91a6;')
+                        div(style='margin: 0;')
+                          | #{footerContext}
+                        if settingsUrl
+                          div(style='margin: 6px 0 0;')
+                            a(href=settingsUrl style='color: #c8bfd2; text-decoration: underline;')
+                              | #{settingsLabel}

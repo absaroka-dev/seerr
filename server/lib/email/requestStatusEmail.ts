@@ -1,4 +1,5 @@
 import { MediaType } from '@server/constants/media';
+import { MediaServerType } from '@server/constants/server';
 import type { getIntl } from '@server/i18n';
 import { defineMessages } from '@server/i18n';
 import { Notification } from '@server/lib/notifications';
@@ -33,6 +34,13 @@ const messages = defineMessages('notifications.agents.email.status', {
   viewMovie: 'View movie',
   viewSeries: 'View series',
   viewRequest: 'View request',
+  watchOnPlex: 'Watch on Plex',
+  watchNow: 'Watch now',
+  footerMovie: 'You are receiving this because you requested this movie.',
+  footerSeries: 'You are receiving this because you requested this series.',
+  footerAdmin:
+    'You are receiving this because you manage requests on {appName}.',
+  notificationSettings: 'Notification settings',
 });
 
 type Intl = ReturnType<typeof getIntl>;
@@ -100,6 +108,10 @@ export interface RequestStatusEmailView {
   posterUrl?: string;
   actionUrl?: string;
   actionLabel?: string;
+  synopsis?: string;
+  footerContext: string;
+  settingsUrl?: string;
+  settingsLabel: string;
   textBody: string;
 }
 
@@ -138,6 +150,21 @@ const usablePosterUrl = (image?: string): string | undefined =>
     ? image
     : undefined;
 
+const SYNOPSIS_LENGTH = 240;
+
+const shortSynopsis = (text?: string): string | undefined => {
+  const clean = text?.replace(/\s+/g, ' ').trim();
+  if (!clean) {
+    return undefined;
+  }
+  if (clean.length <= SYNOPSIS_LENGTH) {
+    return clean;
+  }
+  const cut = clean.slice(0, SYNOPSIS_LENGTH);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 120 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:!?-]+$/, '')}…`;
+};
+
 export const buildRequestStatusEmail = ({
   intl,
   type,
@@ -145,6 +172,7 @@ export const buildRequestStatusEmail = ({
   applicationUrl,
   applicationTitle,
   embedPoster,
+  mediaServerType,
 }: {
   intl: Intl;
   type: Notification;
@@ -152,6 +180,7 @@ export const buildRequestStatusEmail = ({
   applicationUrl?: string;
   applicationTitle: string;
   embedPoster: boolean;
+  mediaServerType?: MediaServerType;
 }): RequestStatusEmailView => {
   const kind = kinds[type];
   if (!kind) {
@@ -195,18 +224,45 @@ export const buildRequestStatusEmail = ({
     name: breakAutolinks(payload.request?.requestedBy.displayName ?? ''),
   });
 
-  const actionUrl = applicationUrl
+  const pageUrl = applicationUrl
     ? `${applicationUrl}/${payload.media?.mediaType}/${payload.media?.tmdbId}`
     : undefined;
-  const actionLabel = actionUrl
-    ? intl.formatMessage(
-        isMovie
-          ? messages.viewMovie
-          : isSeries
-            ? messages.viewSeries
-            : messages.viewRequest
-      )
+  const watchUrl =
+    kind === 'available'
+      ? payload.request?.is4k
+        ? payload.media?.mediaUrl4k
+        : payload.media?.mediaUrl
+      : undefined;
+  const actionUrl = watchUrl ?? pageUrl;
+  const actionLabel = !actionUrl
+    ? undefined
+    : watchUrl
+      ? intl.formatMessage(
+          mediaServerType === MediaServerType.PLEX
+            ? messages.watchOnPlex
+            : messages.watchNow
+        )
+      : intl.formatMessage(
+          isMovie
+            ? messages.viewMovie
+            : isSeries
+              ? messages.viewSeries
+              : messages.viewRequest
+        );
+
+  const synopsis = shortSynopsis(payload.message);
+  const footerContext = intl.formatMessage(
+    kind === 'autoApproved'
+      ? messages.footerAdmin
+      : isMovie
+        ? messages.footerMovie
+        : messages.footerSeries,
+    { appName: applicationTitle }
+  );
+  const settingsUrl = applicationUrl
+    ? `${applicationUrl}/profile/settings/notifications/email`
     : undefined;
+  const settingsLabel = intl.formatMessage(messages.notificationSettings);
 
   const heading = intl.formatMessage(text.heading);
   const subject = `${intl.formatMessage(text.subject)} · ${title}${
@@ -217,7 +273,14 @@ export const buildRequestStatusEmail = ({
     applicationTitle,
     heading,
     [title, detailLine, requestedByLine].filter(Boolean).join('\n'),
+    synopsis,
     actionUrl ? `${actionLabel}: ${actionUrl}` : undefined,
+    [
+      footerContext,
+      settingsUrl ? `${settingsLabel}: ${settingsUrl}` : undefined,
+    ]
+      .filter(Boolean)
+      .join('\n'),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -232,6 +295,10 @@ export const buildRequestStatusEmail = ({
     posterUrl: embedPoster ? usablePosterUrl(payload.image) : undefined,
     actionUrl,
     actionLabel,
+    synopsis,
+    footerContext,
+    settingsUrl,
+    settingsLabel,
     textBody,
   };
 };
