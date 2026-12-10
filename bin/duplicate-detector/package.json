@@ -16,7 +16,9 @@
   },
   "pnpm": {
     "overrides": {
-      "sharp": ">=0.35.4"
+      "sharp": ">=0.35.5",
+      "protobufjs@<7.6.5": ">=7.6.5 <8",
+      "@protobufjs/utf8@<1.1.1": ">=1.1.1 <2"
     }
   }
 }
