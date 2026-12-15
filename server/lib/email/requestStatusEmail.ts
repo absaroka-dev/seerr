@@ -9,9 +9,15 @@ const messages = defineMessages('notifications.agents.email.status', {
   subjectApproved: 'Approved',
   subjectAvailable: 'Available',
   subjectDeclined: 'Declined',
+  subjectPending: 'Pending approval',
+  subjectAutoRequested: 'Requested',
+  subjectFailed: 'Failed',
   headingApproved: 'Request approved',
   headingAvailable: 'Now available',
   headingDeclined: 'Request declined',
+  headingPending: 'Request pending approval',
+  headingAutoRequested: 'New request',
+  headingFailed: 'Request failed',
   requestedBy: 'Requested by {name}',
   seasonsDetail:
     '{count, plural, one {Season {seasons}} other {Seasons {seasons}}}',
@@ -23,6 +29,12 @@ const messages = defineMessages('notifications.agents.email.status', {
   seriesAutoApproved: 'This series was automatically approved.',
   seriesAvailable: 'This series is now available.',
   seriesDeclined: 'This series was declined.',
+  moviePending: 'This movie is waiting for approval.',
+  movieAutoRequested: 'This movie was requested automatically.',
+  movieFailed: 'This movie could not be added to {service}.',
+  seriesPending: 'This series is waiting for approval.',
+  seriesAutoRequested: 'This series was requested automatically.',
+  seriesFailed: 'This series could not be added to {service}.',
   seasonsApproved:
     '{count, plural, one {Season {seasons} was approved.} other {Seasons {seasons} were approved.}}',
   seasonsAutoApproved:
@@ -31,6 +43,12 @@ const messages = defineMessages('notifications.agents.email.status', {
     '{count, plural, one {Season {seasons} is now available.} other {Seasons {seasons} are now available.}}',
   seasonsDeclined:
     '{count, plural, one {Season {seasons} was declined.} other {Seasons {seasons} were declined.}}',
+  seasonsPending:
+    '{count, plural, one {Season {seasons} is waiting for approval.} other {Seasons {seasons} are waiting for approval.}}',
+  seasonsAutoRequested:
+    '{count, plural, one {Season {seasons} was requested automatically.} other {Seasons {seasons} were requested automatically.}}',
+  seasonsFailed:
+    '{count, plural, one {Season {seasons} could not be added to {service}.} other {Seasons {seasons} could not be added to {service}.}}',
   viewMovie: 'View movie',
   viewSeries: 'View series',
   viewRequest: 'View request',
@@ -46,13 +64,31 @@ const messages = defineMessages('notifications.agents.email.status', {
 type Intl = ReturnType<typeof getIntl>;
 type Message = (typeof messages)[keyof typeof messages];
 
-type StatusKind = 'approved' | 'autoApproved' | 'available' | 'declined';
+type StatusKind =
+  | 'approved'
+  | 'autoApproved'
+  | 'available'
+  | 'declined'
+  | 'pending'
+  | 'autoRequested'
+  | 'failed';
+
+// Sent to the people who manage requests rather than to the requester
+const adminKinds: StatusKind[] = [
+  'autoApproved',
+  'pending',
+  'autoRequested',
+  'failed',
+];
 
 const kinds: Partial<Record<Notification, StatusKind>> = {
   [Notification.MEDIA_APPROVED]: 'approved',
   [Notification.MEDIA_AUTO_APPROVED]: 'autoApproved',
   [Notification.MEDIA_AVAILABLE]: 'available',
   [Notification.MEDIA_DECLINED]: 'declined',
+  [Notification.MEDIA_PENDING]: 'pending',
+  [Notification.MEDIA_AUTO_REQUESTED]: 'autoRequested',
+  [Notification.MEDIA_FAILED]: 'failed',
 };
 
 const copy: Record<
@@ -92,6 +128,27 @@ const copy: Record<
     movie: messages.movieDeclined,
     series: messages.seriesDeclined,
     seasons: messages.seasonsDeclined,
+  },
+  pending: {
+    subject: messages.subjectPending,
+    heading: messages.headingPending,
+    movie: messages.moviePending,
+    series: messages.seriesPending,
+    seasons: messages.seasonsPending,
+  },
+  autoRequested: {
+    subject: messages.subjectAutoRequested,
+    heading: messages.headingAutoRequested,
+    movie: messages.movieAutoRequested,
+    series: messages.seriesAutoRequested,
+    seasons: messages.seasonsAutoRequested,
+  },
+  failed: {
+    subject: messages.subjectFailed,
+    heading: messages.headingFailed,
+    movie: messages.movieFailed,
+    series: messages.seriesFailed,
+    seasons: messages.seasonsFailed,
   },
 };
 
@@ -202,13 +259,16 @@ export const buildRequestStatusEmail = ({
       }
     : undefined;
 
+  // Only the failed copy names the service
+  const service = isMovie ? 'Radarr' : 'Sonarr';
+
   let preheader: string;
   if (isMovie) {
-    preheader = intl.formatMessage(text.movie);
+    preheader = intl.formatMessage(text.movie, { service });
   } else if (seasons) {
-    preheader = intl.formatMessage(text.seasons, seasons);
+    preheader = intl.formatMessage(text.seasons, { ...seasons, service });
   } else {
-    preheader = intl.formatMessage(text.series);
+    preheader = intl.formatMessage(text.series, { service });
   }
 
   const detailLine =
@@ -252,7 +312,7 @@ export const buildRequestStatusEmail = ({
 
   const synopsis = shortSynopsis(payload.message);
   const footerContext = intl.formatMessage(
-    kind === 'autoApproved'
+    adminKinds.includes(kind)
       ? messages.footerAdmin
       : isMovie
         ? messages.footerMovie

@@ -26,18 +26,6 @@ const PUBLIC_LOGO_URL =
 const messages = defineMessages('notifications.agents.email', {
   issueType: '{type} issue',
   issue: 'issue',
-  pendingRequest:
-    'A new request for the following {mediaType} is pending approval:',
-  pendingRequest4k:
-    'A new request for the following {mediaType} in 4K is pending approval:',
-  autoRequested:
-    'A new request for the following {mediaType} was automatically submitted:',
-  autoRequested4k:
-    'A new request for the following {mediaType} in 4K was automatically submitted:',
-  failedRequest:
-    'A request for the following {mediaType} failed to be added to {service}:',
-  failedRequest4k:
-    'A request for the following {mediaType} in 4K failed to be added to {service}:',
   issueCreated:
     'A new {issueType} has been reported by {userName} for the {mediaType} {subject}:',
   issueComment:
@@ -117,7 +105,6 @@ class EmailAgent
         ? intl.formatMessage(globalMessages.movie)
         : intl.formatMessage(globalMessages.series)
       : undefined;
-    const is4k = payload.request?.is4k;
 
     if (payload.request && usesRequestStatusEmail(type)) {
       return {
@@ -145,63 +132,7 @@ class EmailAgent
       };
     }
 
-    if (payload.request) {
-      let body = '';
-
-      switch (type) {
-        case Notification.MEDIA_PENDING:
-          body = intl.formatMessage(
-            is4k ? messages.pendingRequest4k : messages.pendingRequest,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_AUTO_REQUESTED:
-          body = intl.formatMessage(
-            is4k ? messages.autoRequested4k : messages.autoRequested,
-            { mediaType }
-          );
-          break;
-        case Notification.MEDIA_FAILED:
-          body = intl.formatMessage(
-            is4k ? messages.failedRequest4k : messages.failedRequest,
-            {
-              mediaType,
-              service:
-                payload.media?.mediaType === MediaType.MOVIE
-                  ? 'Radarr'
-                  : 'Sonarr',
-            }
-          );
-          break;
-      }
-
-      return {
-        template: path.join(
-          __dirname,
-          '../../../templates/email/media-request'
-        ),
-        message: {
-          to: recipientEmail,
-        },
-        locals: {
-          event: payload.event,
-          body,
-          mediaName: payload.subject,
-          mediaExtra: payload.extra ?? [],
-          imageUrl: embedPoster ? payload.image : undefined,
-          timestamp: new Date().toTimeString(),
-          requestedBy: payload.request.requestedBy.displayName,
-          actionUrl: applicationUrl
-            ? `${applicationUrl}/${payload.media?.mediaType}/${payload.media?.tmdbId}`
-            : undefined,
-          applicationUrl,
-          applicationTitle,
-          logoUrl,
-          recipientName,
-          recipientEmail,
-        },
-      };
-    } else if (payload.issue) {
+    if (payload.issue) {
       const issueType =
         payload.issue && payload.issue.issueType !== IssueType.OTHER
           ? intl.formatMessage(messages.issueType, {
