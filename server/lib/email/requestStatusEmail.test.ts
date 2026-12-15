@@ -74,7 +74,14 @@ const payloadFor = (
   } as unknown as NotificationPayload;
 };
 
-type Kind = 'approved' | 'auto' | 'available' | 'declined';
+type Kind =
+  | 'approved'
+  | 'auto'
+  | 'available'
+  | 'declined'
+  | 'pending'
+  | 'autoRequested'
+  | 'failed';
 
 const notificationFor = (kind: Kind) =>
   ({
@@ -82,6 +89,9 @@ const notificationFor = (kind: Kind) =>
     auto: Notification.MEDIA_AUTO_APPROVED,
     available: Notification.MEDIA_AVAILABLE,
     declined: Notification.MEDIA_DECLINED,
+    pending: Notification.MEDIA_PENDING,
+    autoRequested: Notification.MEDIA_AUTO_REQUESTED,
+    failed: Notification.MEDIA_FAILED,
   })[kind];
 
 const view = (
@@ -156,18 +166,56 @@ describe('request status email view', () => {
     );
   });
 
-  it('uses the status layout only for approved, available and declined', () => {
+  it('describes pending, automatically submitted and failed requests', () => {
+    const pending = view('pending', payloadFor({ seasons: [1, 2] }));
+    const auto = view('autoRequested', payloadFor({ mediaType: 'movie' }));
+    const failedMovie = view('failed', payloadFor({ mediaType: 'movie' }));
+    const failedSeries = view('failed', payloadFor({ seasons: [3] }));
+
+    assert.equal(
+      pending.subject,
+      'Pending approval · Am I the Asshole? (2025)'
+    );
+    assert.equal(pending.heading, 'Request pending approval');
+    assert.equal(
+      pending.preheader,
+      'Seasons 1 and 2 are waiting for approval.'
+    );
+    assert.equal(auto.subject, 'Requested · Am I the Asshole? (2025)');
+    assert.equal(auto.heading, 'New request');
+    assert.equal(auto.preheader, 'This movie was requested automatically.');
+    assert.equal(auto.actionUrl, `${APP_URL}/movie/42`);
+    assert.equal(failedMovie.subject, 'Failed · Am I the Asshole? (2025)');
+    assert.equal(failedMovie.heading, 'Request failed');
+    assert.equal(
+      failedMovie.preheader,
+      'This movie could not be added to Radarr.'
+    );
+    assert.equal(
+      failedSeries.preheader,
+      'Season 3 could not be added to Sonarr.'
+    );
+    for (const v of [pending, auto, failedMovie]) {
+      assert.equal(
+        v.footerContext,
+        'You are receiving this because you manage requests on Noahflix.'
+      );
+    }
+  });
+
+  it('uses the status layout for every request email but not issues or tests', () => {
     const used = [
       Notification.MEDIA_APPROVED,
       Notification.MEDIA_AUTO_APPROVED,
       Notification.MEDIA_AVAILABLE,
       Notification.MEDIA_DECLINED,
-    ];
-    const notUsed = [
       Notification.MEDIA_PENDING,
       Notification.MEDIA_AUTO_REQUESTED,
       Notification.MEDIA_FAILED,
+    ];
+    const notUsed = [
       Notification.ISSUE_CREATED,
+      Notification.ISSUE_COMMENT,
       Notification.TEST_NOTIFICATION,
     ];
 
@@ -401,7 +449,8 @@ describe('request status email templates', () => {
     assert.equal(
       (html.match(/href="https:\/\/requests\.example\.test\/tv\/42"/g) ?? [])
         .length,
-      1
+      2,
+      'the poster and the button link to the same page'
     );
     assert.doesNotMatch(html, /Hi,/);
     assert.doesNotMatch(html, /GMT|\d\d:\d\d:\d\d/);
@@ -451,7 +500,7 @@ describe('request status email templates', () => {
     assert.match(html, /Notification settings/);
     assert.match(html, /width="210"/);
     assert.match(html, /min-height:\s*900px/);
-    assert.match(html, /width="96" height="144"/);
+    assert.match(html, /width="200" height="300"/);
   });
 
   it('renders available and declined emails with their own heading', async () => {
@@ -468,6 +517,28 @@ describe('request status email templates', () => {
     assert.match(declined.html, /Request declined/);
     assert.match(declined.html, /Season 1 was declined\./);
     assert.doesNotMatch(declined.html, /Request approved/);
+  });
+
+  it('renders the automatically submitted email with a large linked poster', async () => {
+    const { subject, html, text } = await render(
+      localsFor(
+        payloadFor({ mediaType: 'movie', title: 'Bad Day', year: '2026' }),
+        'autoRequested'
+      )
+    );
+
+    assert.equal(subject, 'Requested · Bad Day (2026)');
+    assert.match(html, /New request/);
+    assert.match(html, /This movie was requested automatically\./);
+    assert.match(
+      html,
+      /<a href="https:\/\/requests\.example\.test\/movie\/42"[^>]*><img src="https:\/\/image\.tmdb\.org\/[^"]+poster\.jpg" alt="Bad Day" width="200" height="300"/
+    );
+    assert.doesNotMatch(html, /Hi,|automatically submitted|GMT/);
+    assert.match(
+      text,
+      /^Noahflix\n\nNew request\n\nBad Day\n2026\nRequested by da1995/
+    );
   });
 
   it('renders without a poster, a button or a hidden image', async () => {
