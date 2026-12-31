@@ -1,0 +1,13 @@
+diff --git a/index.js b/index.js
+index 18f930cd226059c6546feb32e319ff028521b6f6..c44ee6c5c181f86a9a3eb381cb75468d4066f8ac 100644
+--- a/index.js
++++ b/index.js
+@@ -8,7 +8,7 @@ const _ = require('lodash');
+ const consolidate = require('@ladjs/consolidate');
+ const getPaths = require('get-paths');
+ const { convert } = require('html-to-text');
+-const juice = require('juice');
++const { default: juice } = require('juice');
+ const nodemailer = require('nodemailer');
+ 
+ let previewEmail;
